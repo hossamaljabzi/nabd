@@ -1,9 +1,10 @@
-"""Audio playback service using QSoundEffect with volume-scaled Windows SND_MEMORY WAV fallback."""
+"""Audio playback service using QSoundEffect with volume-scaled Windows WAV file playback."""
 from __future__ import annotations
 
-import io
+import hashlib
 import os
 import struct
+import tempfile
 import wave
 from pathlib import Path
 from typing import Optional
@@ -19,27 +20,35 @@ from nabd.core.models import AppSettings
 from nabd.services import asset_path
 
 
-def _scale_wav_volume(path: Path, volume: float) -> Optional[bytes]:
-    """Scale 16-bit PCM WAV samples in memory so app volume works without changing OS volume."""
+def _write_scaled_wav(src: Path, volume: float) -> Optional[Path]:
+    """Scale 16-bit PCM WAV samples to a cached temp file for non-blocking winsound playback."""
     try:
-        with wave.open(str(path), "rb") as rf:
+        vol_pct = max(1, min(100, int(round(volume * 100))))
+        if vol_pct >= 99:
+            return src
+        cache_dir = Path(tempfile.gettempdir()) / "nabd_audio_cache"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        key = hashlib.md5(f"{src.resolve()}:{src.stat().st_mtime_ns}:{vol_pct}".encode("utf-8")).hexdigest()[:12]
+        out_path = cache_dir / f"{src.stem}_{vol_pct}_{key}.wav"
+        if out_path.is_file() and out_path.stat().st_size > 44:
+            return out_path
+
+        with wave.open(str(src), "rb") as rf:
             params = rf.getparams()
             raw = rf.readframes(rf.getnframes())
         if params.sampwidth != 2:
-            return path.read_bytes()
+            return src
         count = len(raw) // 2
         samples = struct.unpack(f"<{count}h", raw)
         scaled = [max(-32767, min(32767, int(s * volume))) for s in samples]
-        out = io.BytesIO()
-        with wave.open(out, "wb") as wf:
+        tmp_path = out_path.with_suffix(".tmp")
+        with wave.open(str(tmp_path), "wb") as wf:
             wf.setparams(params)
             wf.writeframes(struct.pack(f"<{count}h", *scaled))
-        return out.getvalue()
+        tmp_path.replace(out_path)
+        return out_path
     except Exception:
-        try:
-            return path.read_bytes()
-        except Exception:
-            return None
+        return src if src.is_file() else None
 
 
 class AudioService(QObject):
@@ -94,17 +103,18 @@ class AudioService(QObject):
             except Exception:
                 pass
 
-        # Safe Windows fallback with true in-app volume scaling
+        # Native Windows async WAV playback with true in-app volume scaling
         if os.name == "nt":
             try:
                 import winsound
 
-                wav_bytes = _scale_wav_volume(path, effective_vol)
-                if wav_bytes:
-                    winsound.PlaySound(wav_bytes, winsound.SND_MEMORY | winsound.SND_ASYNC)
+                play_path = _write_scaled_wav(path, effective_vol)
+                if play_path is not None and play_path.is_file():
+                    winsound.PlaySound(
+                        str(play_path),
+                        winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT,
+                    )
                     return True
-                winsound.PlaySound(str(path), winsound.SND_FILENAME | winsound.SND_ASYNC)
-                return True
             except Exception:
                 return False
         return False
