@@ -20,6 +20,7 @@ from nabd.services.tray import TrayService
 from nabd.ui.floating_window import FloatingCounterWindow
 from nabd.ui.main_window import MainWindow
 from nabd.ui.theme import resolve_palette
+from nabd.ui.toast_window import NabdToastWindow
 
 
 class NabdController:
@@ -68,6 +69,12 @@ class NabdController:
             on_toggle_lock=self.toggle_floating_lock,
             on_position_saved=self._save_floating_pos,
             on_scale_changed=self._on_floating_scale_changed,
+        )
+
+        self.toast_window = NabdToastWindow(
+            palette=palette,
+            language=self.settings.language,
+            on_clicked=self.show_main_window,
         )
 
         # Connect signals
@@ -140,6 +147,14 @@ class NabdController:
         self.floating_window.update_state(snap)
         self.tray.update_state(snap)
 
+    def _notify_user(self, title: str, body: str, is_break: bool = False, force: bool = False) -> None:
+        """Show guaranteed always-on-top Nabd toast banner + secondary OS tray message."""
+        if not self.settings.notifications_enabled and not force:
+            return
+        self.toast_window.show_toast(title, body, is_break=is_break)
+        # Send secondary tray notification slightly later so Windows tray chime doesn't clash with Nabd WAV
+        QTimer.singleShot(350, lambda: self.tray.notify(title, body, force=force))
+
     def _on_phase_completed(
         self,
         finished: Phase,
@@ -152,17 +167,18 @@ class NabdController:
             self.audio.play("focus_done")
             self.main_window.trigger_celebration()
             body = tr(lang, "notif_focus_done_body" if auto_started else "notif_focus_done_manual")
-            self.tray.notify(tr(lang, "notif_focus_done_title"), body)
+            self._notify_user(tr(lang, "notif_focus_done_title"), body, is_break=True)
         else:
             self.audio.play("break_done")
             if hit_daily_limit:
-                self.tray.notify(
+                self._notify_user(
                     tr(lang, "notif_daily_limit_title"),
                     tr(lang, "notif_daily_limit_body"),
+                    is_break=False,
                 )
             else:
                 body = tr(lang, "notif_break_done_body" if auto_started else "notif_break_done_manual")
-                self.tray.notify(tr(lang, "notif_break_done_title"), body)
+                self._notify_user(tr(lang, "notif_break_done_title"), body, is_break=False)
         self.main_window.refresh_history()
 
     def _on_sleep_paused(self) -> None:
@@ -172,6 +188,7 @@ class NabdController:
         palette = resolve_palette(self.settings.theme, self.settings.accent_preset)
         self.floating_window.set_palette(palette)
         self.floating_window.apply_settings()
+        self.toast_window.set_theme(palette, self.settings.language)
         if self.settings.floating_visible:
             self.floating_window.show()
         else:
@@ -224,17 +241,19 @@ class NabdController:
 
     def _notify_minimized_to_tray(self) -> None:
         lang = self.settings.language
-        self.tray.notify(tr(lang, "tray_hint_title"), tr(lang, "tray_hint_body"), force=True)
+        self._notify_user(tr(lang, "tray_hint_title"), tr(lang, "tray_hint_body"), force=True)
 
     def _send_test_notification(self) -> None:
         lang = self.settings.language
-        self.tray.notify(tr(lang, "app_name"), tr(lang, "notif_test_body"), force=True)
+        self.audio.play("focus_done", ignore_mute=True)
+        self._notify_user(tr(lang, "app_name"), tr(lang, "notif_test_body"), force=True)
 
     def quit_app(self) -> None:
         self.tick_timer.stop()
         self.engine.shutdown_save()
         self.storage.save_settings(self.settings)
         self.win_filter.unregister_hotkeys()
+        self.toast_window.close()
         self.floating_window.close()
         self.tray.hide()
         self.main_window.prepare_force_quit()
