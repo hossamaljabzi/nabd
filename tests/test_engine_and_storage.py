@@ -167,3 +167,52 @@ def test_midnight_splitting_stats_and_csv_export(tmp_path: Path) -> None:
     count = storage.export_csv(csv_file)
     assert count == 1
     assert "Midnight work" in csv_file.read_text(encoding="utf-8-sig")
+
+
+def test_count_up_direction_and_auto_sounds_on_focus_and_break_end(tmp_path: Path) -> None:
+    storage = NabdStorage(tmp_path)
+    settings = AppSettings(
+        focus_minutes=1,
+        short_break_minutes=1,
+        count_direction="up",
+        floating_scale=135,
+        auto_start_break=True,
+        auto_start_focus=True,
+    )
+    storage.save_settings(settings)
+    reloaded = storage.load_settings()
+    assert reloaded.count_direction == "up"
+    assert reloaded.floating_scale == 135
+
+    clock = FakeClock()
+    engine = TimerEngine(reloaded, storage, clock=clock)
+    played_cues: list[str] = []
+
+    def on_done(finished: Phase, _next: Phase, _auto: bool, _limit: bool) -> None:
+        played_cues.append("focus_done" if finished == Phase.FOCUS else "break_done")
+
+    engine.on_phase_completed.append(on_done)
+
+    # In count-up mode, starts at 00:00
+    assert engine.snapshot().formatted_time == "00:00"
+    engine.start()
+    for _ in range(3):
+        clock.advance(10.0)
+        engine.tick()
+    assert engine.snapshot().formatted_time == "00:30"
+
+    # Finish focus -> plays focus_done automatically and starts break
+    for _ in range(3):
+        clock.advance(10.0)
+        engine.tick()
+    assert played_cues == ["focus_done"]
+    assert engine.snapshot().phase == Phase.SHORT_BREAK
+    assert engine.snapshot().formatted_time == "00:00"
+
+    # Finish break -> plays break_done automatically and starts next focus
+    for _ in range(6):
+        clock.advance(10.0)
+        engine.tick()
+    assert played_cues == ["focus_done", "break_done"]
+    assert engine.snapshot().phase == Phase.FOCUS
+

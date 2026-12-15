@@ -67,6 +67,7 @@ class NabdController:
             on_hide_self=self.hide_floating_window,
             on_toggle_lock=self.toggle_floating_lock,
             on_position_saved=self._save_floating_pos,
+            on_scale_changed=self._on_floating_scale_changed,
         )
 
         # Connect signals
@@ -176,7 +177,9 @@ class NabdController:
         else:
             self.floating_window.hide()
         self.tray.retranslate()
-        self.tray.update_state(self.engine.snapshot())
+        snap = self.engine.snapshot()
+        self.floating_window.update_state(snap)
+        self.tray.update_state(snap)
 
     def show_main_window(self) -> None:
         self.main_window.showNormal()
@@ -213,6 +216,11 @@ class NabdController:
     def _save_floating_pos(self, layout_key: str, x: int, y: int) -> None:
         self.settings.floating_positions[layout_key] = [x, y]
         self.storage.save_settings(self.settings)
+
+    def _on_floating_scale_changed(self, scale: int) -> None:
+        self.settings.floating_scale = scale
+        self.storage.save_settings(self.settings)
+        self.main_window.sync_controls_from_settings()
 
     def _notify_minimized_to_tray(self) -> None:
         lang = self.settings.language

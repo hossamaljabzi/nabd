@@ -33,6 +33,7 @@ class FloatingCounterWindow(QWidget):
         on_hide_self: Callable[[], None],
         on_toggle_lock: Callable[[], None],
         on_position_saved: Callable[[str, int, int], None],
+        on_scale_changed: Optional[Callable[[int], None]] = None,
     ) -> None:
         super().__init__(None)
         self.settings = settings
@@ -43,6 +44,7 @@ class FloatingCounterWindow(QWidget):
         self._on_hide_self = on_hide_self
         self._on_toggle_lock = on_toggle_lock
         self._on_position_saved = on_position_saved
+        self._on_scale_changed = on_scale_changed
 
         self._snap: Optional[TimerSnapshot] = None
         self._hovered = False
@@ -102,38 +104,50 @@ class FloatingCounterWindow(QWidget):
         self._refresh_widget_styles()
         self.update()
 
+    def _scale(self) -> float:
+        return max(0.65, min(1.60, self.settings.floating_scale / 100.0))
+
     def apply_settings(self) -> None:
         shape = self.settings.floating_shape
+        sc = self._scale()
         self.setLayoutDirection(
             Qt.LayoutDirection.RightToLeft if self.settings.language == "ar" else Qt.LayoutDirection.LeftToRight
         )
         if shape == FloatingShape.CIRCLE.value:
-            self.setFixedSize(160, 160)
+            side = int(round(160 * sc))
+            self.setFixedSize(side, side)
             self._indicator.setVisible(False)
             self._text_box.setVisible(False)
             self._btn_toggle.setVisible(True)
-            self._root_layout.setContentsMargins(46, 108, 46, 18)
-            self._btn_toggle.setFixedHeight(28)
+            side_pad = int(round(side * 0.27))
+            top_pad = int(round(side * 0.67))
+            bot_pad = int(round(side * 0.11))
+            self._root_layout.setContentsMargins(side_pad, top_pad, side_pad, bot_pad)
+            self._btn_toggle.setFixedHeight(max(22, int(round(28 * sc))))
         elif shape == FloatingShape.COMPACT.value:
-            self.setFixedSize(186, 66)
+            w, h = int(round(186 * sc)), int(round(66 * sc))
+            self.setFixedSize(w, h)
             self._indicator.setVisible(True)
-            self._indicator.setFixedSize(6, 26)
+            self._indicator.setFixedSize(max(4, int(round(6 * sc))), max(18, int(round(26 * sc))))
             self._text_box.setVisible(True)
             self._phase_lbl.setVisible(False)
             self._btn_toggle.setVisible(True)
-            self._btn_toggle.setFixedHeight(32)
-            self._root_layout.setContentsMargins(12, 10, 12, 10)
-            self._root_layout.setSpacing(10)
+            self._btn_toggle.setFixedHeight(max(24, int(round(32 * sc))))
+            pad_x, pad_y = int(round(12 * sc)), int(round(10 * sc))
+            self._root_layout.setContentsMargins(pad_x, pad_y, pad_x, pad_y)
+            self._root_layout.setSpacing(max(6, int(round(10 * sc))))
         else:  # BAR (matches nabd-desktop-concept.html)
-            self.setFixedSize(268, 86)
+            w, h = int(round(268 * sc)), int(round(86 * sc))
+            self.setFixedSize(w, h)
             self._indicator.setVisible(True)
-            self._indicator.setFixedSize(7, 33)
+            self._indicator.setFixedSize(max(5, int(round(7 * sc))), max(22, int(round(33 * sc))))
             self._text_box.setVisible(True)
             self._phase_lbl.setVisible(True)
             self._btn_toggle.setVisible(True)
-            self._btn_toggle.setFixedHeight(36)
-            self._root_layout.setContentsMargins(16, 12, 16, 12)
-            self._root_layout.setSpacing(14)
+            self._btn_toggle.setFixedHeight(max(26, int(round(36 * sc))))
+            pad_x, pad_y = int(round(16 * sc)), int(round(12 * sc))
+            self._root_layout.setContentsMargins(pad_x, pad_y, pad_x, pad_y)
+            self._root_layout.setSpacing(max(8, int(round(14 * sc))))
 
         self._apply_window_flags()
         self._refresh_widget_styles()
@@ -141,17 +155,21 @@ class FloatingCounterWindow(QWidget):
         self.update()
 
     def _refresh_widget_styles(self) -> None:
+        sc = self._scale()
         is_break = self._snap is not None and self._snap.phase != Phase.FOCUS
         accent = self._palette.green if is_break else self._palette.accent
         self._indicator.setStyleSheet(f"background-color: {accent}; border-radius: 3px;")
 
-        time_px = 26 if self.settings.floating_shape == FloatingShape.COMPACT.value else 30
+        base_px = 26 if self.settings.floating_shape == FloatingShape.COMPACT.value else 30
+        time_px = max(16, int(round(base_px * sc)))
+        phase_px = max(9, int(round(11 * sc)))
+        btn_px = max(10, int(round(12 * sc)))
         self._time_lbl.setStyleSheet(
             f"font-family: 'Segoe UI', Tahoma, sans-serif; font-size: {time_px}px; "
             f"font-weight: 500; color: {self._palette.ink}; background: transparent;"
         )
         self._phase_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI', Tahoma, sans-serif; font-size: 11px; "
+            f"font-family: 'Segoe UI', Tahoma, sans-serif; font-size: {phase_px}px; "
             f"color: {self._palette.sub}; background: transparent;"
         )
         self._btn_toggle.setStyleSheet(
@@ -161,9 +179,9 @@ class FloatingCounterWindow(QWidget):
                 color: {self._palette.ink};
                 border: none;
                 border-radius: 9px;
-                padding: 4px 11px;
+                padding: 3px 9px;
                 font-family: 'Segoe UI', Tahoma, sans-serif;
-                font-size: 12px;
+                font-size: {btn_px}px;
                 font-weight: 600;
             }}
             QPushButton:hover {{
@@ -230,32 +248,38 @@ class FloatingCounterWindow(QWidget):
         accent = QColor(self._palette.green if is_break else self._palette.accent)
 
         if self.settings.floating_shape == FloatingShape.CIRCLE.value:
-            rect = QRectF(4, 4, self.width() - 8, self.height() - 8)
+            sc = self._scale()
+            w, h = self.width(), self.height()
+            rect = QRectF(4, 4, w - 8, h - 8)
             p.setBrush(bg)
             p.setPen(QPen(border, 1.2))
             p.drawEllipse(rect)
 
             # Progress ring around circle
-            ring_rect = QRectF(10, 10, self.width() - 20, self.height() - 20)
+            inset = max(7.0, 10.0 * sc)
+            ring_rect = QRectF(inset, inset, w - inset * 2, h - inset * 2)
+            ring_w = max(2.5, 3.5 * sc)
             p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(QColor(self._palette.soft), 3.5))
+            p.setPen(QPen(QColor(self._palette.soft), ring_w))
             p.drawEllipse(ring_rect)
 
             if self._snap and self._snap.progress_ratio > 0.001:
-                prog_pen = QPen(accent, 3.5)
+                prog_pen = QPen(accent, ring_w)
                 prog_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
                 p.setPen(prog_pen)
                 p.drawArc(ring_rect, 90 * 16, -int(round(360 * 16 * self._snap.progress_ratio)))
 
-            # Crisp digits & phase label
-            p.setFont(QFont("Segoe UI", 22, QFont.Weight.DemiBold))
+            # Crisp scaled digits & phase label
+            time_pt = max(13, int(round(22 * sc)))
+            p.setFont(QFont("Segoe UI", time_pt, QFont.Weight.DemiBold))
             p.setPen(QColor(self._palette.ink))
             time_str = self._snap.formatted_time if self._snap else "25:00"
-            p.drawText(QRectF(16, 40, self.width() - 32, 38), Qt.AlignmentFlag.AlignCenter, time_str)
+            p.drawText(QRectF(w * 0.1, h * 0.24, w * 0.8, h * 0.25), Qt.AlignmentFlag.AlignCenter, time_str)
 
-            p.setFont(QFont("Segoe UI", 8))
+            phase_pt = max(7, int(round(8 * sc)))
+            p.setFont(QFont("Segoe UI", phase_pt))
             p.setPen(QColor(self._palette.sub))
-            p.drawText(QRectF(18, 78, self.width() - 36, 20), Qt.AlignmentFlag.AlignCenter, self._phase_lbl.text())
+            p.drawText(QRectF(w * 0.1, h * 0.48, w * 0.8, h * 0.14), Qt.AlignmentFlag.AlignCenter, self._phase_lbl.text())
         else:
             rect = QRectF(1, 1, self.width() - 2, self.height() - 2)
             p.setBrush(bg)
@@ -305,6 +329,20 @@ class FloatingCounterWindow(QWidget):
     def mouseDoubleClickEvent(self, _event) -> None:  # type: ignore[override]
         self._on_show_main()
 
+    def wheelEvent(self, event) -> None:  # type: ignore[override]
+        """Allow quick resizing of the floating counter/circle with Ctrl + Mouse Wheel."""
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            delta = 10 if event.angleDelta().y() > 0 else -10
+            new_scale = max(65, min(160, self.settings.floating_scale + delta))
+            if new_scale != self.settings.floating_scale:
+                self.settings.floating_scale = new_scale
+                self.apply_settings()
+                if self._on_scale_changed:
+                    self._on_scale_changed(new_scale)
+            event.accept()
+            return
+        super().wheelEvent(event)
+
     def contextMenuEvent(self, event) -> None:  # type: ignore[override]
         lang = self.settings.language
         menu = QMenu(self)
@@ -315,6 +353,16 @@ class FloatingCounterWindow(QWidget):
         act_skip = QAction(tr(lang, "btn_skip"), menu)
         act_skip.triggered.connect(self._on_skip)
         menu.addAction(act_skip)
+
+        menu.addSeparator()
+
+        act_bigger = QAction(tr(lang, "ctx_size_up"), menu)
+        act_bigger.triggered.connect(lambda: self._step_scale(15))
+        menu.addAction(act_bigger)
+
+        act_smaller = QAction(tr(lang, "ctx_size_down"), menu)
+        act_smaller.triggered.connect(lambda: self._step_scale(-15))
+        menu.addAction(act_smaller)
 
         menu.addSeparator()
 
@@ -334,3 +382,11 @@ class FloatingCounterWindow(QWidget):
         menu.addAction(act_hide)
 
         menu.exec(event.globalPos())
+
+    def _step_scale(self, delta: int) -> None:
+        new_scale = max(65, min(160, self.settings.floating_scale + delta))
+        if new_scale != self.settings.floating_scale:
+            self.settings.floating_scale = new_scale
+            self.apply_settings()
+            if self._on_scale_changed:
+                self._on_scale_changed(new_scale)

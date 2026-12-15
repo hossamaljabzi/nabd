@@ -110,6 +110,7 @@ class AppSettings:
     long_break_minutes: int = 15
     long_break_enabled: bool = False
     long_break_interval: int = 4
+    count_direction: str = "down"      # down | up
     auto_start_break: bool = True
     auto_start_focus: bool = True
     daily_limit_enabled: bool = False
@@ -119,6 +120,7 @@ class AppSettings:
     floating_visible: bool = True
     floating_always_on_top: bool = True
     floating_shape: str = "bar"        # bar | circle | compact
+    floating_scale: int = 100          # 65..160 (%)
     floating_transparent: bool = False
     floating_opacity: int = 86         # 20..100
     floating_hover_opaque: bool = True
@@ -157,8 +159,11 @@ class AppSettings:
         settings.long_break_minutes = max(MIN_LONG_BREAK_MIN, min(MAX_LONG_BREAK_MIN, int(settings.long_break_minutes)))
         settings.long_break_interval = max(2, min(12, int(settings.long_break_interval)))
         settings.floating_opacity = max(20, min(100, int(settings.floating_opacity)))
+        settings.floating_scale = max(65, min(160, int(settings.floating_scale)))
         settings.sound_volume = max(0, min(100, int(settings.sound_volume)))
         settings.daily_limit_sessions = max(1, min(30, int(settings.daily_limit_sessions)))
+        if settings.count_direction not in ("down", "up"):
+            settings.count_direction = "down"
         if settings.theme not in ("system", "dark", "light"):
             settings.theme = "system"
         if settings.language not in ("ar", "en"):

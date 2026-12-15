@@ -33,9 +33,13 @@ class TimerSnapshot:
     daily_completed: int
     goal: str
     session_id: str
+    count_direction: str = "down"
 
     @property
     def display_seconds(self) -> int:
+        if self.count_direction == "up":
+            elapsed = max(0.0, float(self.target_seconds) - self.remaining_seconds)
+            return min(self.target_seconds, int(math.floor(elapsed)))
         return max(0, int(math.ceil(self.remaining_seconds)))
 
     @property
@@ -125,6 +129,7 @@ class TimerEngine:
             daily_completed=self._daily_completed,
             goal=self._goal,
             session_id=self._session_id,
+            count_direction=self.settings.count_direction,
         )
 
     def _emit_state(self) -> None:

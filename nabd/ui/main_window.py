@@ -335,6 +335,22 @@ class MainWindow(QMainWindow):
         self._sld_opacity.valueChanged.connect(self._on_side_controls_changed)
         s_lay.addWidget(self._sld_opacity)
 
+        s_lay.addSpacing(4)
+        sz_head = QHBoxLayout()
+        self._lbl_side_size = QLabel(side)
+        sz_head.addWidget(self._lbl_side_size)
+        sz_head.addStretch()
+        self._lbl_side_size_val = QLabel("100%", side)
+        self._lbl_side_size_val.setObjectName("npValue")
+        sz_head.addWidget(self._lbl_side_size_val)
+        s_lay.addLayout(sz_head)
+
+        self._sld_side_size = QSlider(Qt.Orientation.Horizontal, side)
+        self._sld_side_size.setRange(65, 160)
+        self._sld_side_size.setValue(self.settings.floating_scale)
+        self._sld_side_size.valueChanged.connect(self._on_side_controls_changed)
+        s_lay.addWidget(self._sld_side_size)
+
         self._lbl_opacity_hint = QLabel(side)
         self._lbl_opacity_hint.setObjectName("npCaption")
         self._lbl_opacity_hint.setWordWrap(True)
@@ -453,6 +469,14 @@ class MainWindow(QMainWindow):
         self._spn_daily_lim.valueChanged.connect(self._on_time_settings_changed)
         g1.addWidget(self._lbl_daily_lim_cnt, 10, 0)
         g1.addWidget(self._spn_daily_lim, 10, 1)
+
+        self._lbl_count_dir = QLabel(c1)
+        self._cmb_count_dir = QComboBox(c1)
+        self._cmb_count_dir.addItem("", "down")
+        self._cmb_count_dir.addItem("", "up")
+        self._cmb_count_dir.currentIndexChanged.connect(self._on_time_settings_changed)
+        g1.addWidget(self._lbl_count_dir, 11, 0)
+        g1.addWidget(self._cmb_count_dir, 11, 1)
 
         root.addWidget(c1)
 
@@ -618,47 +642,60 @@ class MainWindow(QMainWindow):
         g.addWidget(self._lbl_f_shape, 0, 0)
         g.addWidget(self._cmb_f_shape, 0, 1)
 
+        self._lbl_f_size = QLabel(card)
+        f_sz_box = QHBoxLayout()
+        self._sld_f_size = QSlider(Qt.Orientation.Horizontal, card)
+        self._sld_f_size.setRange(65, 160)
+        self._sld_f_size.setValue(self.settings.floating_scale)
+        self._sld_f_size.valueChanged.connect(self._on_floating_settings_changed)
+        self._lbl_f_size_val = QLabel("100%", card)
+        self._lbl_f_size_val.setObjectName("npValue")
+        f_sz_box.addWidget(self._sld_f_size, 1)
+        f_sz_box.addWidget(self._lbl_f_size_val)
+        g.addWidget(self._lbl_f_size, 1, 0)
+        g.addLayout(f_sz_box, 1, 1)
+
         self._lbl_f_top = QLabel(card)
         self._sw_f_top = ToggleSwitch(self._palette, card)
         self._sw_f_top.toggled.connect(self._on_floating_settings_changed)
-        g.addWidget(self._lbl_f_top, 1, 0)
-        g.addWidget(self._sw_f_top, 1, 1, Qt.AlignmentFlag.AlignRight)
+        g.addWidget(self._lbl_f_top, 2, 0)
+        g.addWidget(self._sw_f_top, 2, 1, Qt.AlignmentFlag.AlignRight)
 
         self._lbl_f_hover = QLabel(card)
         self._sw_f_hover = ToggleSwitch(self._palette, card)
         self._sw_f_hover.toggled.connect(self._on_floating_settings_changed)
-        g.addWidget(self._lbl_f_hover, 2, 0)
-        g.addWidget(self._sw_f_hover, 2, 1, Qt.AlignmentFlag.AlignRight)
+        g.addWidget(self._lbl_f_hover, 3, 0)
+        g.addWidget(self._sw_f_hover, 3, 1, Qt.AlignmentFlag.AlignRight)
 
         self._lbl_f_lock = QLabel(card)
         self._sw_f_lock = ToggleSwitch(self._palette, card)
         self._sw_f_lock.toggled.connect(self._on_floating_settings_changed)
-        g.addWidget(self._lbl_f_lock, 3, 0)
-        g.addWidget(self._sw_f_lock, 3, 1, Qt.AlignmentFlag.AlignRight)
+        g.addWidget(self._lbl_f_lock, 4, 0)
+        g.addWidget(self._sw_f_lock, 4, 1, Qt.AlignmentFlag.AlignRight)
 
         self._lbl_f_snap = QLabel(card)
         self._sw_f_snap = ToggleSwitch(self._palette, card)
         self._sw_f_snap.toggled.connect(self._on_floating_settings_changed)
-        g.addWidget(self._lbl_f_snap, 4, 0)
-        g.addWidget(self._sw_f_snap, 4, 1, Qt.AlignmentFlag.AlignRight)
+        g.addWidget(self._lbl_f_snap, 5, 0)
+        g.addWidget(self._sw_f_snap, 5, 1, Qt.AlignmentFlag.AlignRight)
 
         self._lbl_f_ct = QLabel(card)
         self._lbl_f_ct.setWordWrap(True)
         self._sw_f_ct = ToggleSwitch(self._palette, card)
         self._sw_f_ct.toggled.connect(self._on_floating_settings_changed)
-        g.addWidget(self._lbl_f_ct, 5, 0)
-        g.addWidget(self._sw_f_ct, 5, 1, Qt.AlignmentFlag.AlignRight)
+        g.addWidget(self._lbl_f_ct, 6, 0)
+        g.addWidget(self._sw_f_ct, 6, 1, Qt.AlignmentFlag.AlignRight)
 
         self._btn_f_recenter = QPushButton(card)
         self._btn_f_recenter.setObjectName("npSecondary")
         self._btn_f_recenter.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_f_recenter.clicked.connect(self.floating_recenter_requested.emit)
-        g.addWidget(self._btn_f_recenter, 6, 0, 1, 2)
+        g.addWidget(self._btn_f_recenter, 7, 0, 1, 2)
 
         self._lbl_f_note = QLabel(card)
         self._lbl_f_note.setObjectName("npCaption")
         self._lbl_f_note.setWordWrap(True)
-        g.addWidget(self._lbl_f_note, 7, 0, 1, 2)
+        g.addWidget(self._lbl_f_note, 8, 0, 1, 2)
 
         root.addWidget(card)
         root.addStretch()
@@ -760,6 +797,7 @@ class MainWindow(QMainWindow):
         self._lbl_visible.setText(tr(lang, "lbl_show_floating"))
         self._lbl_transparent.setText(tr(lang, "lbl_transparent_bg"))
         self._lbl_opacity.setText(tr(lang, "lbl_bg_opacity"))
+        self._lbl_side_size.setText(tr(lang, "lbl_float_size"))
         self._lbl_opacity_hint.setText(tr(lang, "lbl_opacity_hint"))
         self._lbl_preview_title.setText(tr(lang, "preview_title"))
         self._lbl_preview_sync.setText(tr(lang, "preview_sync"))
@@ -776,6 +814,9 @@ class MainWindow(QMainWindow):
         self._lbl_auto_focus.setText(tr(lang, "time_auto_focus"))
         self._lbl_daily_lim_en.setText(tr(lang, "time_daily_limit_enable"))
         self._lbl_daily_lim_cnt.setText(tr(lang, "time_daily_limit_count"))
+        self._lbl_count_dir.setText(tr(lang, "lbl_count_dir"))
+        self._cmb_count_dir.setItemText(0, tr(lang, "count_down"))
+        self._cmb_count_dir.setItemText(1, tr(lang, "count_up"))
 
         self._lbl_sec_sound.setText(tr(lang, "sound_section"))
         self._lbl_sound_pack.setText(tr(lang, "sound_pack"))
@@ -812,6 +853,7 @@ class MainWindow(QMainWindow):
 
         # Floating tab
         self._lbl_f_shape.setText(tr(lang, "float_shape"))
+        self._lbl_f_size.setText(tr(lang, "lbl_float_size"))
         self._cmb_f_shape.setItemText(0, tr(lang, "shape_bar"))
         self._cmb_f_shape.setItemText(1, tr(lang, "shape_circle"))
         self._cmb_f_shape.setItemText(2, tr(lang, "shape_compact"))
@@ -836,6 +878,8 @@ class MainWindow(QMainWindow):
             self._sld_opacity.setValue(self.settings.floating_opacity)
             shown_op = self.settings.floating_opacity if self.settings.floating_transparent else 100
             self._lbl_opacity_val.setText(f"{shown_op}%")
+            self._sld_side_size.setValue(self.settings.floating_scale)
+            self._lbl_side_size_val.setText(f"{self.settings.floating_scale}%")
 
             self._spn_focus.setValue(self.settings.focus_minutes)
             self._spn_sbreak.setValue(self.settings.short_break_minutes)
@@ -849,6 +893,7 @@ class MainWindow(QMainWindow):
             self._sw_daily_lim.setChecked(self.settings.daily_limit_enabled)
             self._spn_daily_lim.setValue(self.settings.daily_limit_sessions)
             self._spn_daily_lim.setEnabled(self.settings.daily_limit_enabled)
+            self._set_combo_by_data(self._cmb_count_dir, self.settings.count_direction)
 
             self._set_combo_by_data(self._cmb_sound_pack, self.settings.sound_pack)
             self._sld_volume.setValue(self.settings.sound_volume)
@@ -863,6 +908,8 @@ class MainWindow(QMainWindow):
             self._sw_pause_sleep.setChecked(self.settings.pause_on_sleep)
 
             self._set_combo_by_data(self._cmb_f_shape, self.settings.floating_shape)
+            self._sld_f_size.setValue(self.settings.floating_scale)
+            self._lbl_f_size_val.setText(f"{self.settings.floating_scale}%")
             self._sw_f_top.setChecked(self.settings.floating_always_on_top)
             self._sw_f_hover.setChecked(self.settings.floating_hover_opaque)
             self._sw_f_lock.setChecked(self.settings.floating_locked)
@@ -996,10 +1043,16 @@ class MainWindow(QMainWindow):
         self.settings.floating_visible = self._sw_visible.isChecked()
         self.settings.floating_transparent = self._sw_transparent.isChecked()
         self.settings.floating_opacity = self._sld_opacity.value()
+        self.settings.floating_scale = self._sld_side_size.value()
 
         self._sld_opacity.setEnabled(self.settings.floating_transparent)
         shown_op = self.settings.floating_opacity if self.settings.floating_transparent else 100
         self._lbl_opacity_val.setText(f"{shown_op}%")
+        self._lbl_side_size_val.setText(f"{self.settings.floating_scale}%")
+        self._syncing_controls = True
+        self._sld_f_size.setValue(self.settings.floating_scale)
+        self._lbl_f_size_val.setText(f"{self.settings.floating_scale}%")
+        self._syncing_controls = False
 
         self.storage.save_settings(self.settings)
         self.apply_theme_and_language()
@@ -1017,12 +1070,14 @@ class MainWindow(QMainWindow):
         self.settings.auto_start_focus = self._sw_auto_focus.isChecked()
         self.settings.daily_limit_enabled = self._sw_daily_lim.isChecked()
         self.settings.daily_limit_sessions = self._spn_daily_lim.value()
+        self.settings.count_direction = str(self._cmb_count_dir.currentData())
 
         self._spn_lbreak.setEnabled(self.settings.long_break_enabled)
         self._spn_lbreak_int.setEnabled(self.settings.long_break_enabled)
         self._spn_daily_lim.setEnabled(self.settings.daily_limit_enabled)
 
         self.storage.save_settings(self.settings)
+        self.update_timer_state(self.engine.snapshot())
         self.settings_changed.emit()
 
     def _on_sound_settings_changed(self) -> None:
@@ -1052,6 +1107,12 @@ class MainWindow(QMainWindow):
         if self._syncing_controls:
             return
         self.settings.floating_shape = str(self._cmb_f_shape.currentData())
+        self.settings.floating_scale = self._sld_f_size.value()
+        self._lbl_f_size_val.setText(f"{self.settings.floating_scale}%")
+        self._syncing_controls = True
+        self._sld_side_size.setValue(self.settings.floating_scale)
+        self._lbl_side_size_val.setText(f"{self.settings.floating_scale}%")
+        self._syncing_controls = False
         self.settings.floating_always_on_top = self._sw_f_top.isChecked()
         self.settings.floating_hover_opaque = self._sw_f_hover.isChecked()
         self.settings.floating_locked = self._sw_f_lock.isChecked()
