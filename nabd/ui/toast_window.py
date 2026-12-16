@@ -1,6 +1,8 @@
 """Always-on-top Nabd desktop toast notification (works reliably on Windows 10/11 even when main window is closed to tray or Focus Assist blocks tray balloons)."""
 from __future__ import annotations
 
+import ctypes
+import os
 from typing import Callable, Optional
 
 from PySide6.QtCore import QRectF, Qt, QTimer
@@ -118,7 +120,7 @@ class NabdToastWindow(QWidget):
             """
         )
 
-    def show_toast(self, title: str, message: str, is_break: bool = False, duration_ms: int = 5500) -> None:
+    def show_toast(self, title: str, message: str, is_break: bool = False, duration_ms: int = 7000) -> None:
         self._is_break = is_break
         self._title_lbl.setText(title)
         self._body_lbl.setText(message)
@@ -126,6 +128,7 @@ class NabdToastWindow(QWidget):
         self.adjustSize()
         self.setFixedWidth(360)
 
+        x, y = 20, 20
         screen = QGuiApplication.primaryScreen()
         if screen is not None:
             avail = screen.availableGeometry()
@@ -133,8 +136,25 @@ class NabdToastWindow(QWidget):
             y = avail.bottom() - self.height() - 20
             self.move(x, y)
 
-        set_window_no_activate(self)
         self.show()
+        set_window_no_activate(self)
+        if os.name == "nt":
+            try:
+                hwnd = int(self.winId())
+                HWND_TOPMOST = -1
+                SWP_NOACTIVATE = 0x0010
+                SWP_SHOWWINDOW = 0x0040
+                ctypes.windll.user32.SetWindowPos(
+                    hwnd,
+                    HWND_TOPMOST,
+                    int(x),
+                    int(y),
+                    int(self.width()),
+                    int(self.height()),
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                )
+            except Exception:
+                pass
         self.raise_()
         self._hide_timer.start(duration_ms)
 

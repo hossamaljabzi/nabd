@@ -501,11 +501,17 @@ class MainWindow(QMainWindow):
         g2.addWidget(self._cmb_sound_pack, 1, 1)
 
         self._lbl_volume = QLabel(c2)
+        vol_box = QHBoxLayout()
         self._sld_volume = QSlider(Qt.Orientation.Horizontal, c2)
+        self._sld_volume.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self._sld_volume.setRange(0, 100)
         self._sld_volume.valueChanged.connect(self._on_sound_settings_changed)
+        self._lbl_volume_val = QLabel("80%", c2)
+        self._lbl_volume_val.setObjectName("npValue")
+        vol_box.addWidget(self._sld_volume, 1)
+        vol_box.addWidget(self._lbl_volume_val)
         g2.addWidget(self._lbl_volume, 2, 0)
-        g2.addWidget(self._sld_volume, 2, 1)
+        g2.addLayout(vol_box, 2, 1)
 
         self._lbl_mute = QLabel(c2)
         self._sw_mute = ToggleSwitch(self._palette, c2)
@@ -897,7 +903,8 @@ class MainWindow(QMainWindow):
 
             self._set_combo_by_data(self._cmb_sound_pack, self.settings.sound_pack)
             self._sld_volume.setValue(self.settings.sound_volume)
-            self._sw_mute.setChecked(self.settings.sound_muted)
+            self._lbl_volume_val.setText(f"{self.settings.sound_volume}%")
+            self._sw_mute.setChecked(not self.settings.sound_muted)
             self._sw_notif.setChecked(self.settings.notifications_enabled)
 
             self._set_combo_by_data(self._cmb_lang, self.settings.language)
@@ -1085,7 +1092,8 @@ class MainWindow(QMainWindow):
             return
         self.settings.sound_pack = str(self._cmb_sound_pack.currentData())
         self.settings.sound_volume = self._sld_volume.value()
-        self.settings.sound_muted = self._sw_mute.isChecked()
+        self._lbl_volume_val.setText(f"{self.settings.sound_volume}%")
+        self.settings.sound_muted = not self._sw_mute.isChecked()
         self.settings.notifications_enabled = self._sw_notif.isChecked()
         self.storage.save_settings(self.settings)
         self.settings_changed.emit()
